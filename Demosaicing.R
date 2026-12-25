@@ -249,6 +249,8 @@ writeTIFF(rgb_rcd, "rgb_rcd.tiff", bits.per.sample = 16)
 #     MSE: es el error cuadrático medio entre ambas imágenes, sobre todos los píxeles y canales
 #     MAX: es el valor máximo posible: 1 en tus imágenes (255 en 8 bits)
 # 
+# PSNR = 10*log10(1/mean((rgb_amaze - rgb_test)^2)) = -10*log10(mean((rgb_amaze - rgb_test)^2))
+#
 # Más alto es mejor. Como guía orientativa en demosaicing, por debajo de 30 dB suele haber
 # defectos visibles y por encima de 40 dB cuesta distinguirlos.
 # 
@@ -256,13 +258,7 @@ writeTIFF(rgb_rcd, "rgb_rcd.tiff", bits.per.sample = 16)
 # pero localizado puede penalizar poco. Conviene acompañarlo de una inspección visual o de métricas
 # como SSIM (estructura) o CIEDE2000 (diferencia de color).
 
-
-# PSNR frente al original (dB), útil para compararlo con AHD
-psnr <- -10 * log10(mean((rgb_amaze - rgb_test)^2))  # =10 * log10(1/mean((rgb_amaze - rgb_test)^2))
-print(psnr)
-
-
-psnr <- function(x, ref, borde = 10) {
+psnr <- function(x, ref, borde = 10) {  # descartar un borde de 10 píxeles
     i <- (borde + 1):(nrow(ref) - borde)
     j <- (borde + 1):(ncol(ref) - borde)
     -10 * log10(mean((x[i, j, ] - ref[i, j, ])^2))
@@ -334,3 +330,52 @@ text(bp, sintetico, labels = sprintf("%.1f", sintetico),
      srt = 90, adj = -0.1, cex = 0.7, xpd = TRUE)
 
 par(op)
+
+
+
+#################################
+# 6. LOCAL PSNR CALCULATION
+
+BORDE <- 10
+
+# Reference image
+half_rgb_test <- rgb_test[
+    (BORDE + 1):(nrow(rgb_test) - BORDE),
+    (BORDE + 1):(ncol(rgb_test) %/% 2 - BORDE),
+]
+writeTIFF(half_rgb_test, "half_rgb_test.tif")
+
+# Algorithms
+algorithms <- c("ahd", "lmmse", "xt_mark_3pass", "amaze")
+
+for (alg in algorithms) {
+    
+    # Select and crop image
+    rgb <- get(paste0("rgb_", alg))  # VERY INTERESTING USAGE OF get()
+    
+    half_rgb <- rgb[
+        (BORDE + 1):(nrow(rgb) - BORDE),
+        (BORDE + 1):(ncol(rgb) %/% 2 - BORDE),
+    ]
+    
+    # Save cropped image
+    writeTIFF(half_rgb, paste0("half_rgb_", alg, ".tif"))
+    
+    # Per-pixel PSNR
+    per_pixel_psnr <- -10 * log10(
+        (
+            (half_rgb[,,1] - half_rgb_test[,,1])^2 +
+                (half_rgb[,,2] - half_rgb_test[,,2])^2 +
+                (half_rgb[,,3] - half_rgb_test[,,3])^2
+        ) / 3
+    )
+    
+    # Binary classification
+    per_pixel_psnr <- ifelse(per_pixel_psnr < 30, 0, 1)
+    
+    # Save PSNR map
+    writeTIFF(
+        per_pixel_psnr,
+        paste0("per_pixel_psnr_", alg, ".tif")
+    )
+}
