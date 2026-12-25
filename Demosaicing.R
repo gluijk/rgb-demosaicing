@@ -1,6 +1,6 @@
 # Digital camera RGB demosaicing algorithms
 # www.overfitting.net
-# https://www.overfitting.net/
+# https://www.overfitting.net/2026/12/comparando-algoritmos-de-demosaicing.html
 
 
 library(tiff)
@@ -138,16 +138,18 @@ demosaic_rcd_rggb <- function(raw, linearize = FALSE) {
 
 
 #################################
-# 3. BUILD TEST BAYER IMAGE FROM RGB TEST IMAGE
+# 3. BUILD UNDEMOSAICED TEST IMAGE FROM RGB TEST IMAGE
 
-# Leer RGB de prueba y muestrear patrón Bayer RGGB
+# Leer RGB de prueba y muestrear patrones Bayer y X-Trans
 rgb_test <- readTIFF("test.tif", native = FALSE)
 if (!is.array(rgb_test) || length(dim(rgb_test)) != 3L || dim(rgb_test)[3] < 3L) {
     stop("`test.tif` debe contener una imagen RGB de 3 canales.")
 }
-
 rows <- dim(rgb_test)[1]
 cols <- dim(rgb_test)[2]
+
+
+# Bayer sensor
 raw_rggb <- matrix(0.0, nrow = rows, ncol = cols)
 
 # Paridad en base 1 de R:
@@ -172,25 +174,14 @@ if (length(r_even) && length(c_even)) {
 }
 
 writeTIFF(raw_rggb, "test_rggb.tif", bits.per.sample = 16)
-raw_rggb=readTIFF("test_rggb.tif")  # if already created
+raw_rggb=readTIFF("test_rggb.tif")  # when already created
 
 
 
-#################################
-# 4. BUILD TEST X-TRANS IMAGE FROM RGB TEST IMAGE
-
-# Leer RGB de prueba y muestrear patrón X-Trans 6x6 canónico
-# (0 = R, 1 = G, 2 = B), esquina (1, 1) en base 1 -> G
-rgb_test <- readTIFF("test.tif", native = FALSE)
-if (!is.array(rgb_test) || length(dim(rgb_test)) != 3L || dim(rgb_test)[3] < 3L) {
-    stop("`test.tif` debe contener una imagen RGB de 3 canales.")
-}
-
-rows <- dim(rgb_test)[1]
-cols <- dim(rgb_test)[2]
+# X-Trans sensor
 raw_xtrans <- matrix(0.0, nrow = rows, ncol = cols)
 
-# (0 = R, 1 = G, 2 = B), esquina (1, 1) en base 1 -> G
+# Patrón X-Trans 6x6 canónico: (0=R, 1=G, 2=B), esquina (1,1) en base 1 -> G
 xtrans_cfa_6x6 <- matrix(c(
     1L, 2L, 1L, 1L, 0L, 1L,
     0L, 1L, 0L, 2L, 1L, 2L,
@@ -213,12 +204,12 @@ if (nrow(idx_g)) raw_xtrans[idx_g] <- rgb_test[cbind(idx_g, 2L)]
 if (nrow(idx_b)) raw_xtrans[idx_b] <- rgb_test[cbind(idx_b, 3L)]
 
 writeTIFF(raw_xtrans, "test_xtrans.tif", bits.per.sample = 16)
-raw_xtrans=readTIFF("test_xtrans.tif")  # if already created
+raw_xtrans=readTIFF("test_xtrans.tif")  # when already created
 
 
 
 #################################
-# 5. DEMOSAICING EXAMPLES
+# 4. DEMOSAICING EXAMPLES
 
 # Algoritmos revisados (4)
 rgb_ahd <- demosaic_ahd_rggb(raw_rggb)
@@ -249,7 +240,7 @@ writeTIFF(rgb_rcd, "rgb_rcd.tiff", bits.per.sample = 16)
 
 
 #################################
-# 6. PSNR RANKING
+# 5. PSNR RANKING
 
 # PSNR (Peak Signal-to-Noise Ratio, relación señal-ruido de pico) mide cuánto se parece
 # una imagen reconstruida a la original, en decibelios (dB).
@@ -299,12 +290,8 @@ comp = sapply(res, function(x) c(
     izquierda = psnr(x[, 1:m, ], rgb_test[, 1:m, ]),
     derecha   = psnr(x[, -(1:m), ], rgb_test[, -(1:m), ]))
     )
+
 comp
-
-#           AHD      LMMSE       Markesteijn      PPG      VNG      DCB      RCD      AMaZE
-# izquierda 40.47793 40.95349    36.41804         33.25783 34.52763 36.54752 37.24249 39.81608
-# derecha   38.43113 49.85155    29.75101         18.94956 18.90649 31.80457 23.09363 26.70212
-
 #           AHD      LMMSE    Markesteijn PPG      VNG      DCB      RCD      AMaZE
 # izquierda 40.47793 40.95350 36.41805    33.25783 34.52763 36.54752 37.24249 39.81608
 # derecha   32.52568 35.43667 27.50643    18.06873 18.06957 29.23862 21.87221 25.87832
@@ -331,7 +318,7 @@ op <- par(mfrow = c(1, 2), mar = c(7, 4.5, 4, 1))
 # Photographic performance
 bp <- barplot(fotografico, col = colores[1], border = NA,
               ylim = c(0, 50), las = 2,
-              ylab = "PSNR (dB)", main = "Imágenes fotográficas")
+              ylab = "PSNR (dB)", main = "Fotografía faro Kodak")
 
 abline(h = seq(10, 50, 10), col = "grey85", lty = 3)
 text(bp, fotografico, labels = sprintf("%.1f", fotografico),
@@ -340,7 +327,7 @@ text(bp, fotografico, labels = sprintf("%.1f", fotografico),
 # Synthetic performance
 bp <- barplot(sintetico, col = colores[2], border = NA,
               ylim = c(0, 50), las = 2,
-              ylab = "PSNR (dB)", main = "Imágenes sintéticas")
+              ylab = "PSNR (dB)", main = "Imagen sintética aliasing")
 
 abline(h = seq(10, 50, 10), col = "grey85", lty = 3)
 text(bp, sintetico, labels = sprintf("%.1f", sintetico),
