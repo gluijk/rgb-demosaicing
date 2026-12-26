@@ -220,7 +220,7 @@ rgb_amaze <- demosaic_amaze_rggb(raw_rggb)
 # Algoritmos no revisados (4)
 rgb_ppg <- demosaic_ppg_rggb(raw_rggb)
 rgb_vng <- demosaic_vng_rggb(raw_rggb)
-rgb_dcb <- demosaic_dcb_rggb(raw_rggb, iterations = 2L)
+rgb_dcb <- demosaic_dcb_rggb(raw_rggb)
 rgb_rcd <- demosaic_rcd_rggb(raw_rggb)
 
 
@@ -270,7 +270,7 @@ res <- list(
     Markesteijn = demosaic_markesteijn_xtrans(raw_xtrans),
     PPG   = demosaic_ppg_rggb(raw_rggb),
     VNG   = demosaic_vng_rggb(raw_rggb),
-    DCB   = demosaic_dcb_rggb(raw_rggb, iterations = 2L),
+    DCB   = demosaic_dcb_rggb(raw_rggb),
     RCD   = demosaic_rcd_rggb(raw_rggb),
     AMaZE = demosaic_amaze_rggb(raw_rggb)
 )
@@ -341,41 +341,48 @@ BORDE <- 10
 # Reference image
 half_rgb_test <- rgb_test[
     (BORDE + 1):(nrow(rgb_test) - BORDE),
-    (BORDE + 1):(ncol(rgb_test) %/% 2 - BORDE),
-]
+    (BORDE + 1):(ncol(rgb_test) %/% 2 - BORDE),]
 writeTIFF(half_rgb_test, "half_rgb_test.tif")
 
 # Algorithms
-algorithms <- c("ahd", "lmmse", "xt_mark_3pass", "amaze")
-
-for (alg in algorithms) {
+alg <- c("lmmse", "ahd", "amaze", "xt_mark_3pass")
+name <- c("LMMSE", "AHD", "AMaZE", "Markesteijn")
+par(mfrow = c(2, 2))
+for (i in 1:length(alg)) {
     
     # Select and crop image
-    rgb <- get(paste0("rgb_", alg))  # VERY INTERESTING USAGE OF get()
-    
+    rgb <- get(paste0("rgb_", alg[i]))  # VERY INTERESTING USAGE OF get()
     half_rgb <- rgb[
         (BORDE + 1):(nrow(rgb) - BORDE),
-        (BORDE + 1):(ncol(rgb) %/% 2 - BORDE),
-    ]
-    
+        (BORDE + 1):(ncol(rgb) %/% 2 - BORDE),]
     # Save cropped image
-    writeTIFF(half_rgb, paste0("half_rgb_", alg, ".tif"))
+    writeTIFF(half_rgb, paste0("half_rgb_", alg[i], ".tif"))
     
     # Per-pixel PSNR
     per_pixel_psnr <- -10 * log10(
         (
             (half_rgb[,,1] - half_rgb_test[,,1])^2 +
-                (half_rgb[,,2] - half_rgb_test[,,2])^2 +
-                (half_rgb[,,3] - half_rgb_test[,,3])^2
+            (half_rgb[,,2] - half_rgb_test[,,2])^2 +
+            (half_rgb[,,3] - half_rgb_test[,,3])^2
         ) / 3
     )
     
-    # Binary classification
-    per_pixel_psnr <- ifelse(per_pixel_psnr < 30, 0, 1)
-    
-    # Save PSNR map
-    writeTIFF(
-        per_pixel_psnr,
-        paste0("per_pixel_psnr_", alg, ".tif")
+    # Draw histograms
+    # Son muy pocos píxeles los que tienen PSNR=Inf (valores RGB idénticos) y quedan descartados del histograma
+    cat(name[i], "- Inf values (dropped from histogram):", sum(is.infinite(per_pixel_psnr)), "\n")
+    hist(
+        per_pixel_psnr[!is.infinite(per_pixel_psnr)],
+        probability = TRUE,
+        main = name[i],
+        xlim = c(10, 80), ylim=c(0, 0.08),
+        breaks = 4000,
+        xlab = "Per-pixel PSNR (dB)"
     )
+    abline(v=30, col='red')
+    
+    # Binary classification
+    per_pixel_psnr <- ifelse(per_pixel_psnr < 30, 0, 1)  # Inf becomes 1
+    # Save PSNR map
+    writeTIFF(per_pixel_psnr, paste0("per_pixel_psnr_", alg[i], ".tif"))
 }
+par(mfrow = c(1, 1))
