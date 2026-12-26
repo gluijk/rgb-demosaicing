@@ -177,7 +177,6 @@ writeTIFF(raw_rggb, "test_rggb.tif", bits.per.sample = 16)
 raw_rggb=readTIFF("test_rggb.tif")  # when already created
 
 
-
 # X-Trans sensor
 raw_xtrans <- matrix(0.0, nrow = rows, ncol = cols)
 
@@ -222,7 +221,6 @@ rgb_ppg <- demosaic_ppg_rggb(raw_rggb)
 rgb_vng <- demosaic_vng_rggb(raw_rggb)
 rgb_dcb <- demosaic_dcb_rggb(raw_rggb)
 rgb_rcd <- demosaic_rcd_rggb(raw_rggb)
-
 
 
 # Algoritmos revisados (4)
@@ -346,7 +344,7 @@ writeTIFF(half_rgb_test, "half_rgb_test.tif")
 
 # Algorithms
 alg <- c("lmmse", "ahd", "amaze", "xt_mark_3pass")
-name <- c("LMMSE", "AHD", "AMaZE", "Markesteijn")
+name <- c("LMMSE", "AHD", "AMaZE", "X-Trans")
 par(mfrow = c(2, 2))
 for (i in 1:length(alg)) {
     
